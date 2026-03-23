@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WTF Notes — Episode Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f9f8f6;
+  --surface: #ffffff;
+  --border: #e5e3de;
+  --border-strong: #ccc9c1;
+  --text: #1a1916;
+  --muted: #6b6860;
+  --faint: #f0ede8;
+  --red: #c1392b;
+  --red-light: #fdf0ee;
+  --blue: #1a3a5c;
+  --tag: #ece9e3;
+  --tag-text: #4a4840;
+  --sidebar-w: 288px;
+  --header-h: 56px;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.07);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh; }
+
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+header {
+  height: var(--header-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 20px; gap: 16px;
+  flex-shrink: 0; z-index: 10;
+}
+.logo { font-family: 'Instrument Serif', serif; font-size: 1.2rem; color: var(--text); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.logo-dot { color: var(--red); }
+.search-wrap { flex: 1; max-width: 400px; position: relative; }
+.search-wrap input {
+  width: 100%; padding: 7px 12px 7px 32px;
+  background: var(--faint); border: 1px solid var(--border); border-radius: 7px;
+  font-family: 'Inter', sans-serif; font-size: 0.82rem; color: var(--text); outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.search-wrap input:focus { background: var(--surface); border-color: var(--border-strong); }
+.search-wrap input::placeholder { color: var(--muted); }
+.search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 13px; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.ep-count { font-size: 0.75rem; color: var(--muted); padding: 4px 10px; background: var(--faint); border-radius: 20px; white-space: nowrap; }
+.pub-trigger { padding: 6px 14px; background: var(--red); color: white; border: none; border-radius: 7px; font-family: 'Inter', sans-serif; font-size: 0.78rem; font-weight: 500; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+.pub-trigger:hover { opacity: 0.88; }
+
+.body { display: flex; flex: 1; overflow: hidden; }
+
+/* ─ SIDEBAR ─ */
+.sidebar { width: var(--sidebar-w); border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; }
+.sidebar-head { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.filter-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.filter-btn { padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); background: transparent; font-size: 0.72rem; color: var(--muted); cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+.filter-btn:hover { background: var(--faint); color: var(--text); }
+.filter-btn.active { background: var(--text); color: white; border-color: var(--text); }
+.ep-list { overflow-y: auto; flex: 1; padding: 6px; }
+.ep-list::-webkit-scrollbar { width: 4px; }
+.ep-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.ep-item { display: flex; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; transition: background 0.12s; border: 1px solid transparent; margin-bottom: 1px; }
+.ep-item:hover { background: var(--faint); }
+.ep-item.active { background: var(--red-light); border-color: #f5c6c1; }
+.ep-num { font-size: 0.64rem; font-weight: 600; color: var(--red); padding-top: 2px; min-width: 40px; letter-spacing: 0.2px; }
+.ep-info { flex: 1; min-width: 0; }
+.ep-guest { font-size: 0.84rem; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-topic { font-size: 0.72rem; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-meta-row { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+.ep-year { font-size: 0.64rem; color: var(--muted); }
+.ep-new { font-size: 0.59rem; padding: 1px 6px; background: #e8f5e9; color: #2a7d3a; border-radius: 10px; font-weight: 600; }
+.ep-special { font-size: 0.59rem; padding: 1px 6px; background: #fff3e0; color: #e65100; border-radius: 10px; font-weight: 600; }
+.no-results { padding: 24px 14px; text-align: center; font-size: 0.82rem; color: var(--muted); }
+
+/* ─ CONTENT ─ */
+.content { flex: 1; overflow-y: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; }
+.content::-webkit-scrollbar { width: 6px; }
+.content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.welcome { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 400px; }
+.welcome-inner { text-align: center; max-width: 380px; }
+.welcome-glyph { font-size: 2.2rem; margin-bottom: 14px; opacity: 0.2; }
+.welcome-inner h2 { font-family: 'Instrument Serif', serif; font-size: 1.45rem; margin-bottom: 8px; }
+.welcome-inner p { font-size: 0.87rem; color: var(--muted); line-height: 1.65; }
+.welcome-tips { margin-top: 18px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tip-chip { font-size: 0.74rem; padding: 5px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; color: var(--muted); }
+
+.ep-header { display: flex; flex-direction: column; gap: 7px; }
+.ep-header-title { font-family: 'Instrument Serif', serif; font-size: 1.85rem; line-height: 1.2; }
+.ep-header-sub { font-size: 0.88rem; color: var(--muted); font-style: italic; }
+.ep-chips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.chip { font-size: 0.71rem; padding: 3px 10px; border-radius: 20px; background: var(--tag); color: var(--tag-text); font-weight: 500; }
+.chip.red { background: var(--red-light); color: var(--red); }
+.chip.new { background: #e8f5e9; color: #2a7d3a; }
+
+.tabs-bar { display: flex; gap: 2px; background: var(--faint); border-radius: 8px; padding: 3px; width: fit-content; }
+.tab { padding: 6px 18px; border-radius: 6px; border: none; background: transparent; font-family: 'Inter', sans-serif; font-size: 0.81rem; font-weight: 400; color: var(--muted); cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 5px; }
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: var(--shadow); }
+
+.output { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; min-height: 260px; }
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 240px; gap: 12px; color: var(--muted); }
+.spinner { width: 26px; height: 26px; border: 2px solid var(--border); border-top-color: var(--red); border-radius: 50%; animation: spin 0.75s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { font-size: 0.84rem; }
+.loading small { font-size: 0.74rem; color: #bbb; }
+
+/* Notes */
+.notes-grid { display: flex; flex-direction: column; gap: 18px; }
+.nsec h4 { font-size: 0.68rem; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 5px; }
+.theme-tag { font-size: 0.78rem; padding: 4px 11px; background: var(--faint); border: 1px solid var(--border); border-radius: 20px; color: var(--text); }
+.insight-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.insight-list li { font-size: 0.87rem; line-height: 1.6; padding: 8px 10px 8px 14px; border-radius: 6px; background: var(--faint); border-left: 2.5px solid var(--red); }
+.q-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.q-list li { font-size: 0.85rem; line-height: 1.6; padding: 7px 10px; border-radius: 6px; background: var(--faint); color: var(--muted); font-style: italic; }
+.q-list li::before { content: '"'; color: var(--red); font-style: normal; margin-right: 2px; }
+.blockquote { border-left: 3px solid var(--red); padding: 9px 13px; background: var(--red-light); border-radius: 0 6px 6px 0; font-style: italic; font-size: 0.89rem; color: #444; }
+.summary-text { font-size: 0.89rem; line-height: 1.75; }
+.advice-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.advice-list li { font-size: 0.85rem; line-height: 1.6; padding-left: 18px; position: relative; }
+.advice-list li::before { content: '→'; position: absolute; left: 0; color: var(--red); font-weight: 600; }
+
+/* Article */
+.article-title { font-family: 'Instrument Serif', serif; font-size: 1.55rem; line-height: 1.25; margin-bottom: 5px; }
+.article-sub { font-size: 0.88rem; color: var(--muted); font-style: italic; margin-bottom: 7px; }
+.article-byline { font-size: 0.71rem; color: var(--muted); letter-spacing: 0.4px; padding-bottom: 11px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.article-body { font-size: 0.89rem; line-height: 1.85; color: #2a2a2a; }
+.article-body h2 { font-family: 'Instrument Serif', serif; font-size: 1.2rem; margin: 18px 0 5px; color: var(--text); }
+.article-body h3 { font-size: 0.93rem; font-weight: 600; margin: 14px 0 4px; color: var(--blue); }
+.article-body p { margin-bottom: 9px; }
+
+/* Mindmap */
+.mm-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.mm-legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.74rem; color: var(--muted); }
+.mm-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.output-toolbar { display: flex; justify-content: flex-end; margin-bottom: 10px; gap: 5px; }
+.tool-btn { padding: 5px 11px; font-size: 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+.tool-btn:hover { background: var(--faint); color: var(--text); }
+
+.error-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; gap: 10px; color: var(--muted); text-align: center; }
+.retry-btn { padding: 7px 18px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; font-size: 0.82rem; font-family: 'Inter', sans-serif; transition: background 0.15s; }
+.retry-btn:hover { background: var(--faint); }
+
+/* Publish modal */
+.pub-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+.pub-overlay.open { display: flex; }
+.pub-modal { background: var(--surface); border-radius: 14px; max-width: 600px; width: 100%; max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.18); }
+.modal-head { padding: 18px 22px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.modal-title { font-family: 'Instrument Serif', serif; font-size: 1.2rem; }
+.modal-close { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; background: transparent; cursor: pointer; font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+.modal-close:hover { background: var(--faint); }
+.modal-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+.pub-opt { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.pub-opt-head { padding: 11px 15px; background: var(--faint); display: flex; align-items: center; gap: 10px; }
+.pub-opt-title { font-weight: 600; font-size: 0.88rem; display: flex; align-items: center; gap: 7px; flex: 1; }
+.diff { font-size: 0.63rem; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+.diff-easy { background: #e8f5e9; color: #2a7d3a; }
+.diff-med { background: #fff3e0; color: #e65100; }
+.diff-warn { background: #fce4ec; color: #c62828; }
+.pub-opt-body { padding: 13px 15px; display: flex; flex-direction: column; gap: 7px; }
+.pub-step { display: flex; gap: 10px; font-size: 0.83rem; line-height: 1.55; }
+.snum { width: 18px; height: 18px; border-radius: 50%; background: var(--text); color: white; font-size: 0.62rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+.pub-step a { color: var(--red); text-decoration: none; }
+.pub-step a:hover { text-decoration: underline; }
+.pub-note { font-size: 0.77rem; color: var(--muted); padding: 7px 11px; background: var(--faint); border-radius: 6px; }
+.pub-note strong { color: var(--text); }
+.modal-foot { padding: 0 22px 18px; }
+.modal-foot button { width: 100%; padding: 10px; background: var(--text); color: white; border: none; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.87rem; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
+.modal-foot button:hover { opacity: 0.85; }
+
+@media (max-width: 720px) {
+  :root { --sidebar-w: 240px; }
+  .content { padding: 16px; }
+}
+@media (max-width: 540px) {
+  .body { flex-direction: column; }
+  .sidebar { width: 100%; height: 200px; border-right: none; border-bottom: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo"><span class="logo-dot">●</span> WTF Notes</div>
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input type="text" id="search" placeholder="Search episodes, guests, topics…" oninput="filterEps()">
+  </div>
+  <div class="header-right">
+    <span class="ep-count" id="ep-count">42 episodes</span>
+    <button class="pub-trigger" onclick="openPub()">How to Publish ↗</button>
+  </div>
+</header>
+
+<div class="body">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="setFilter(this,'all')">All</button>
+        <button class="filter-btn" onclick="setFilter(this,'tech')">Tech</button>
+        <button class="filter-btn" onclick="setFilter(this,'business')">Business</button>
+        <button class="filter-btn" onclick="setFilter(this,'culture')">Culture</button>
+        <button class="filter-btn" onclick="setFilter(this,'special')">Special</button>
+      </div>
+    </div>
+    <div class="ep-list" id="ep-list"></div>
+  </aside>
+
+  <main class="content" id="content">
+    <div class="welcome">
+      <div class="welcome-inner">
+        <div class="welcome-glyph">🎙</div>
+        <h2>Select an episode</h2>
+        <p>Pick any episode from the sidebar. Claude will instantly generate structured notes, a full article, and a mindmap.</p>
+        <div class="welcome-tips">
+          <span class="tip-chip">📝 Structured notes</span>
+          <span class="tip-chip">📰 Long-form article</span>
+          <span class="tip-chip">🗺 Visual mindmap</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- PUBLISH MODAL -->
+<div class="pub-overlay" id="pub-overlay" onclick="closePubBg(event)">
+  <div class="pub-modal">
+    <div class="modal-head">
+      <div class="modal-title">How to publish this website</div>
+      <button class="modal-close" onclick="closePub()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="pub-opt">
+        <div class="pub-opt-head">
+          <div class="pub-opt-title">☁️ Netlify Drop <span class="diff diff-easy">Easiest · Free</span></div>
+        </div>
+        <div class="pub-opt-body">
+          <div class="pub-step"><div class="snum">1</div><div>Download the HTML file to your computer</div></div>
+          <div class="pub-step"><div class="snum">2</div><div>Rename it to <code>index.html</code>, place it in a new folder</div></div>
+          <div class="pub-step"><div class="snum">3</div><div>Go to <a href="https://app.netlify.com/drop" target="_blank">app.netlify.com/drop</a> and drag the folder in</div></div>
+          <div class="pub-step"><div class="snum">4</div><div>Your site is live instantly at a free <code>*.netlify.app</code> URL. Add a custom domain in site settings.</div></div>
+          <div class="pub-note"><strong>Best for:</strong> Getting online in under 2 minutes with zero setup.</div>
+        </div>
+      </div>
+
+      <div class="pub-opt">
+        <div class="pub-opt-head">
+          <div class="pub-opt-title">📄 GitHub Pages <span class="diff diff-med">Easy · Free · Version control</span></div>
+        </div>
+        <div class="pub-opt-body">
+          <div class="pub-step"><div class="snum">1</div><div>Create a free account at <a href="https://github.com" target="_blank">github.com</a></div></div>
+          <div class="pub-step"><div class="snum">2</div><div>Create a new public repository — name it e.g. <code>wtf-notes</code></div></div>
+          <div class="pub-step"><div class="snum">3</div><div>Upload the HTML file renamed to <code>index.html</code></div></div>
+          <div class="pub-step"><div class="snum">4</div><div>Go to <strong>Settings → Pages → Branch: main → /root → Save</strong>. Live at <code>username.github.io/wtf-notes</code> in ~1 min</div></div>
+          <div class="pub-note"><strong>Best for:</strong> Tracking changes over time and collaborating.</div>
+        </div>
+      </div>
+
+      <div class="pub-opt">
+        <div class="pub-opt-head">
+          <div class="pub-opt-title">▲ Vercel <span class="diff diff-med">Easy · Free · Fastest CDN</span></div>
+        </div>
+        <div class="pub-opt-body">
+          <div class="pub-step"><div class="snum">1</div><div>Push to a GitHub repo (see above), then go to <a href="https://vercel.com" target="_blank">vercel.com</a> and sign in with GitHub</div></div>
+          <div class="pub-step"><div class="snum">2</div><div>Click "Add New Project", import your repo — Vercel auto-deploys it</div></div>
+          <div class="pub-step"><div class="snum">3</div><div>Every future push to GitHub auto-redeploys. Connect a custom domain for free.</div></div>
+          <div class="pub-note"><strong>Best for:</strong> Production-grade deployments with a custom domain like <code>wtfnotes.com</code>.</div>
+        </div>
+      </div>
+
+      <div class="pub-opt">
+        <div class="pub-opt-head">
+          <div class="pub-opt-title">🔒 Protect your API key <span class="diff diff-warn">Important before going public</span></div>
+        </div>
+        <div class="pub-opt-body">
+          <div class="pub-step"><div class="snum">!</div><div>The site currently calls the Anthropic API from the browser. For a public URL, wrap the call in a serverless function (Vercel Edge Function / Netlify Function) so the key stays server-side.</div></div>
+          <div class="pub-step"><div class="snum">!</div><div>At minimum, set a monthly spending limit on your key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> to avoid unexpected charges if someone shares your link widely.</div></div>
+          <div class="pub-note"><strong>For personal or private use:</strong> The direct HTML is totally fine — just don't share the link publicly until the key is protected.</div>
+        </div>
+      </div>
+
+    </div>
+    <div class="modal-foot">
+      <button onclick="closePub()">Got it, close guide</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EPS = [
+  // ── WTF IS SERIES (numbered) ──────────────────────────────────────────────
+  {id:1, ep:"Ep 1", guest:"Metaverse Panel", topic:"WTF is the Metaverse?", guests:"Anirudh Damani, Tanmay Bhat & others", tags:["tech","metaverse"], year:"2023", cat:"tech"},
+  {id:2, ep:"Ep 2", guest:"Social Media Panel", topic:"WTF is Social Media?", guests:"India's top social media innovators on media, happiness & psychology", tags:["socialmedia","tech"], year:"2023", cat:"tech"},
+  {id:3, ep:"Ep 3", guest:"Kishore Biyani, Sujeet Kumar & Vidit Aatrey", topic:"WTF is E-Commerce?", guests:"Kishore Biyani (Future Group), Sujeet Kumar (Udaan), Vidit Aatrey (Meesho)", tags:["ecommerce","retail"], year:"2023", cat:"business"},
+  {id:4, ep:"Ep 4", guest:"AI Tech Panel", topic:"WTF is Artificial Intelligence?", guests:"Varun Mayya, Tanmay Bhat, Umang Bedi, Aprameya Radhakrishna", tags:["ai","tech"], year:"2023", cat:"tech"},
+  {id:5, ep:"Ep 5", guest:"EV Industry Panel", topic:"WTF is the EV Revolution?", guests:"Bhavish Aggarwal (Ola), Tarun Mehta (Ather) & other EV founders", tags:["ev","sustainability"], year:"2023", cat:"tech"},
+  {id:6, ep:"Ep 6", guest:"Gaming Industry Panel", topic:"WTF is Gaming in India?", guests:"India's top gaming founders, esports figures & content creators", tags:["gaming","tech"], year:"2023", cat:"tech"},
+  {id:7, ep:"Ep 7", guest:"Fintech Panel", topic:"WTF is Fintech?", guests:"Top Indian fintech founders — BharatPe, CRED, Razorpay & others", tags:["fintech","startups"], year:"2023", cat:"business"},
+  {id:8, ep:"Ep 8", guest:"Restaurant Industry Panel", topic:"WTF is the Food Business?", guests:"Riyaaz Amlani (SOCIAL), Zorawar Kalra, Pooja Dhingra (Le15)", tags:["food","hospitality"], year:"2023", cat:"business"},
+  {id:9, ep:"Ep 9", guest:"D2C Brand Founders Panel", topic:"WTF is D2C & Direct Commerce?", guests:"Top D2C brand founders in fashion, beauty, and home", tags:["d2c","brands"], year:"2023", cat:"business"},
+  {id:10, ep:"Ep 10", guest:"Real Estate Panel", topic:"WTF is Real Estate in India?", guests:"Top Indian real estate developers and proptech founders", tags:["realestate","proptech"], year:"2023", cat:"business"},
+  {id:11, ep:"Ep 11", guest:"Edtech Panel", topic:"WTF is Edtech?", guests:"Founders from BYJU'S, Unacademy, Vedantu & other edtech companies", tags:["edtech","education"], year:"2023", cat:"business"},
+  {id:12, ep:"Ep 12", guest:"Healthcare Panel", topic:"WTF is Healthcare in India?", guests:"Founders from Practo, PharmEasy, 1mg & others", tags:["health","startups"], year:"2023", cat:"business"},
+  {id:13, ep:"Ep 13", guest:"Media & OTT Panel", topic:"WTF is Media & Content?", guests:"OTT founders, content creators and India's media leaders", tags:["media","ott"], year:"2023", cat:"culture"},
+  {id:14, ep:"Ep 14", guest:"VC & Investors Panel", topic:"WTF is Venture Capital?", guests:"Top Indian VCs including Sequoia, Lightspeed, Accel founders & partners", tags:["vc","investing"], year:"2023", cat:"business"},
+  {id:15, ep:"Ep 15", guest:"Climate Tech Panel", topic:"WTF is Climate Change & Sustainability?", guests:"India's climate tech, renewable energy founders & environmentalists", tags:["climate","energy"], year:"2023", cat:"tech"},
+  {id:16, ep:"Ep 16", guest:"Mental Health Panel", topic:"WTF is Mental Health?", guests:"Psychologists, therapists & mental health startup founders", tags:["mentalhealth","wellness"], year:"2024", cat:"culture"},
+  {id:17, ep:"Ep 17", guest:"Crypto & Web3 Panel", topic:"WTF is Crypto & Web3?", guests:"Indian Web3 founders, crypto investors & blockchain experts", tags:["crypto","web3"], year:"2024", cat:"tech"},
+  {id:18, ep:"Ep 18", guest:"Alcohol Industry Panel", topic:"WTF is the Alcohol Business — a $70B Industry?", guests:"Top founders exploring gaps & opportunities in India's alcohol industry", tags:["alcohol","cpg"], year:"2024", cat:"business"},
+  {id:19, ep:"Ep 19", guest:"Kriti Sanon, Badshah & KL Rahul", topic:"WTF is Making It in an Offbeat Career?", guests:"Kriti Sanon (actress), Badshah (rapper), KL Rahul (cricketer)", tags:["celebrity","culture"], year:"2024", cat:"culture"},
+  {id:20, ep:"Ep 20", guest:"Sports Business Panel", topic:"WTF is the Business of Sports?", guests:"Top Indian sports entrepreneurs, team owners & franchise builders", tags:["sports","business"], year:"2024", cat:"culture"},
+  {id:21, ep:"Ep 21", guest:"Nithin Kamath, Bryan Johnson & others", topic:"WTF is Longevity?", guests:"Nithin Kamath, Bryan Johnson, Prashanth, Jitendra & Seema", tags:["longevity","health"], year:"2024", cat:"culture", isNew:true},
+  {id:22, ep:"Ep 22", guest:"Blue Tokai, Subko, Svami & Mossant Founders", topic:"WTF are Craft Beverages?", guests:"Matt Chitharanjan (Blue Tokai), Rahul Reddy (Subko), Aneesh Bhasin (Svami), Adithya Kidambi (Mossant)", tags:["beverages","d2c"], year:"2024", cat:"business", isNew:true},
+  {id:23, ep:"Ep 23", guest:"Carl Pei, Rahul Sharma & Amit Khatri", topic:"WTF are Consumer Electronics?", guests:"Carl Pei (Nothing), Rahul Sharma (Micromax/Bharat 1), Amit Khatri", tags:["gadgets","hardware"], year:"2024", cat:"tech", isNew:true},
+  {id:24, ep:"Ep 24", guest:"Silicon Valley VC Panel", topic:"WTF is Venture Capital — 2025 Edition?", guests:"Leading Silicon Valley and India VCs cracking startup funding in 2025", tags:["vc","startups"], year:"2025", cat:"business", isNew:true},
+  {id:25, ep:"Ep 25", guest:"Bhakti Modi, Shantanu Deshpande & Diipa Khosla", topic:"WTF is the Skincare & Beauty Industry?", guests:"Bhakti Modi (Tira), Shantanu Deshpande (Bombay Shaving Co.), Diipa Khosla (Inde Wild)", tags:["beauty","d2c"], year:"2025", cat:"business", isNew:true},
+
+  // ── PEOPLE BY WTF ─────────────────────────────────────────────────────────
+  {id:30, ep:"People #1", guest:"Elon Musk", topic:"Work, X, AI, Mars & the Meaning of Life", guests:"Elon Musk — CEO of Tesla, SpaceX, X & xAI", tags:["ai","tech","global"], year:"2024", cat:"tech", isNew:true, isSpecial:true},
+  {id:31, ep:"People #2", guest:"Dario Amodei", topic:"Claude, AGI, Consciousness & AI Risk", guests:"Dario Amodei — CEO & Co-founder of Anthropic", tags:["ai","tech"], year:"2024", cat:"tech", isNew:true, isSpecial:true},
+  {id:32, ep:"People #3", guest:"Yann LeCun", topic:"WTF is Artificial Intelligence Really?", guests:"Yann LeCun — Chief AI Scientist at Meta", tags:["ai","research"], year:"2024", cat:"tech", isNew:true, isSpecial:true},
+  {id:33, ep:"People #4", guest:"Jensen Huang", topic:"Nvidia, GPUs & the AI Chip War", guests:"Jensen Huang — CEO of Nvidia", tags:["tech","chips"], year:"2025", cat:"tech", isNew:true, isSpecial:true},
+
+  // ── SPECIAL EPISODES ──────────────────────────────────────────────────────
+  {id:40, ep:"Special", guest:"Bengaluru Police Commissioners", topic:"WTF is Policing?", guests:"B. Dayananda IPS (Commissioner) & M.N. Anucheth IPS (Traffic Commissioner), Bengaluru", tags:["governance","policy"], year:"2024", cat:"special", isNew:true, isSpecial:true},
+  {id:41, ep:"Special", guest:"Omar Sultan Al Olama", topic:"Youth in Politics & AI Governance", guests:"H.E. Omar Sultan Al Olama — UAE's AI Minister & world's youngest minister", tags:["politics","ai"], year:"2025", cat:"special", isNew:true, isSpecial:true},
+  {id:42, ep:"Special", guest:"WTFund Cohort 3 Founders", topic:"India's Brightest Young Founders Under 25", guests:"8 startups selected from 3,000+ applications for the WTFund grant", tags:["startups","youth"], year:"2025", cat:"special", isNew:true, isSpecial:true},
+];
+
+let curEp = null, curTab = 'notes', curFilter = 'all';
+
+function filterEps() {
+  const q = (document.getElementById('search').value||'').toLowerCase().trim();
+  const list = EPS.filter(e => {
+    const ms = !q || [e.guest,e.topic,e.guests||'',...e.tags].join(' ').toLowerCase().includes(q);
+    const mf = curFilter==='all' || e.cat===curFilter || (curFilter==='special' && e.isSpecial);
+    return ms && mf;
+  });
+  renderList(list);
+}
+function setFilter(btn, tag) {
+  curFilter = tag;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterEps();
+}
+function renderList(list) {
+  const el = document.getElementById('ep-list');
+  document.getElementById('ep-count').textContent = list.length + ' episodes';
+  if (!list.length) { el.innerHTML = '<div class="no-results">No episodes found</div>'; return; }
+  el.innerHTML = list.map(e => `
+    <div class="ep-item${curEp&&curEp.id===e.id?' active':''}" onclick="selectEp(${e.id})">
+      <span class="ep-num">${e.ep}</span>
+      <div class="ep-info">
+        <div class="ep-guest">${e.guest}</div>
+        <div class="ep-topic">${e.topic}</div>
+        <div class="ep-meta-row">
+          <span class="ep-year">${e.year}</span>
+          ${e.isNew?'<span class="ep-new">NEW</span>':''}
+          ${e.isSpecial?'<span class="ep-special">SPECIAL</span>':''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+renderList(EPS);
+
+function selectEp(id) {
+  curEp = EPS.find(e => e.id===id);
+  curTab = 'notes';
+  filterEps();
+  renderShell();
+  gen();
+}
+function renderShell() {
+  const e = curEp;
+  document.getElementById('content').innerHTML = `
+    <div class="ep-header">
+      <div class="ep-header-title">${e.guest}</div>
+      <div class="ep-header-sub">${e.topic}</div>
+      <div class="ep-chips">
+        <span class="chip red">${e.ep}</span>
+        <span class="chip">${e.year}</span>
+        ${e.isNew?'<span class="chip new">New</span>':''}
+        ${e.tags.map(t=>`<span class="chip">#${t}</span>`).join('')}
+      </div>
+    </div>
+    <div class="tabs-bar">
+      <button class="tab active" id="t-notes" onclick="sw('notes')">📝 Notes</button>
+      <button class="tab" id="t-article" onclick="sw('article')">📰 Article</button>
+      <button class="tab" id="t-mindmap" onclick="sw('mindmap')">🗺 Mindmap</button>
+    </div>
+    <div id="out" class="output">${loadHtml('Generating notes…')}</div>`;
+}
+function sw(tab) {
+  if(!curEp) return;
+  curTab = tab;
+  ['notes','article','mindmap'].forEach(t => { const b=document.getElementById('t-'+t); if(b) b.classList.toggle('active',t===tab); });
+  document.getElementById('out').innerHTML = loadHtml('Generating '+tab+'…');
+  gen();
+}
+function loadHtml(msg) {
+  return `<div class="loading"><div class="spinner"></div><p>${msg}</p><small>Claude is thinking…</small></div>`;
+}
+
+const PROMPTS = {
+  notes: ep => `You are an expert podcast analyst. Generate detailed structured notes for the WTF Podcast episode "${ep.topic}" featuring ${ep.guests||ep.guest}, hosted by Nikhil Kamath.
+Return ONLY valid JSON (no markdown, no backticks):
+{"keyThemes":["theme1","theme2","theme3","theme4","theme5"],"guestBackground":"2-3 sentences on the guest(s)","mainInsights":["insight 15-25 words x6"],"nikhilQuestions":["question x4"],"guestPhilosophy":"2-3 sentences on their worldview","actionableAdvice":["advice x4"],"notableQuote":"Memorable paraphrased quote","episodeSummary":"3-4 sentence summary"}`,
+
+  article: ep => `You are a journalist writing for an Indian business magazine. Write a rich long-form article (600-800 words) about the WTF Podcast episode "${ep.topic}" featuring ${ep.guests||ep.guest}.
+Return ONLY valid JSON (no markdown, no backticks):
+{"headline":"Compelling headline","subheadline":"One sentence subheadline","body":"Full article using only <h2> <h3> <p> tags. Include opening hook, guest background, 3-4 themed sections, Nikhil's framing, key takeaways, closing."}`,
+
+  mindmap: ep => `Create a mindmap structure for the WTF Podcast episode "${ep.topic}" featuring ${ep.guests||ep.guest}.
+Return ONLY valid JSON (no markdown, no backticks):
+{"center":"1-3 word episode label","branches":[{"label":"Branch max 3 words","color":"coral|teal|amber|blue|purple","nodes":["node max 4 words","node","node"]}]}
+Exactly 5 branches, 3 nodes each. Colors only from: coral teal amber blue purple.`
+};
+
+async function gen() {
+  const ep = curEp, tab = curTab;
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:'claude-sonnet-4-20250514', max_tokens:1500, messages:[{role:'user',content:PROMPTS[tab](ep)}]})
+    });
+    const d = await r.json();
+    const raw = d.content?.find(c=>c.type==='text')?.text||'';
+    const parsed = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    if(curEp.id===ep.id && curTab===tab) renderOut(tab,parsed);
+  } catch(e) {
+    if(curEp.id===ep.id && curTab===tab) document.getElementById('out').innerHTML=`
+      <div class="error-state">
+        <div style="font-size:1.8rem;opacity:0.25">⚠</div>
+        <p style="font-size:0.84rem">Something went wrong.</p>
+        <button class="retry-btn" onclick="gen()">Try again</button>
+      </div>`;
+  }
+}
+
+const C = {coral:{fill:'#fde8e2',stroke:'#c0562e',text:'#7a3218'},teal:{fill:'#dff4ed',stroke:'#1a8060',text:'#0c4d39'},amber:{fill:'#fdf1d4',stroke:'#b07a10',text:'#6b4a08'},blue:{fill:'#ddeefe',stroke:'#2265a0',text:'#0d3d6c'},purple:{fill:'#edeaff',stroke:'#5b4dbf',text:'#342c80'}};
+
+function renderOut(tab, data) {
+  const out = document.getElementById('out');
+  if(!out) return;
+  if(tab==='notes') {
+    out.innerHTML = `
+      <div class="output-toolbar"><button class="tool-btn" onclick="cpTxt()">📋 Copy</button></div>
+      <div class="notes-grid">
+        <div class="nsec"><h4>Episode summary</h4><p class="summary-text">${data.episodeSummary}</p></div>
+        <div class="nsec"><h4>Guest background</h4><p class="summary-text">${data.guestBackground}</p></div>
+        <div class="nsec"><h4>Key themes</h4><div class="tag-cloud">${data.keyThemes.map(t=>`<span class="theme-tag">${t}</span>`).join('')}</div></div>
+        <div class="nsec"><h4>Main insights</h4><ul class="insight-list">${data.mainInsights.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+        <div class="nsec"><h4>Nikhil's questions</h4><ul class="q-list">${data.nikhilQuestions.map(q=>`<li>${q}</li>`).join('')}</ul></div>
+        <div class="nsec"><h4>Guest philosophy</h4><blockquote class="blockquote">${data.guestPhilosophy}</blockquote></div>
+        <div class="nsec"><h4>Actionable advice</h4><ul class="advice-list">${data.actionableAdvice.map(a=>`<li>${a}</li>`).join('')}</ul></div>
+        <div class="nsec"><h4>Notable quote</h4><blockquote class="blockquote">"${data.notableQuote}"</blockquote></div>
+      </div>`;
+  } else if(tab==='article') {
+    out.innerHTML = `
+      <div class="output-toolbar"><button class="tool-btn" onclick="cpTxt()">📋 Copy</button></div>
+      <div class="article-title">${data.headline}</div>
+      <div class="article-sub">${data.subheadline}</div>
+      <div class="article-byline">WTF Podcast · ${curEp.ep} · ${curEp.year} · AI-generated analysis</div>
+      <div class="article-body">${data.body}</div>`;
+  } else {
+    renderMM(data);
+  }
+}
+
+function renderMM(data) {
+  const out = document.getElementById('out');
+  const W=680,H=500,cx=W/2,cy=H/2,bR=155,nR=76;
+  const bs=data.branches||[];
+  const aStep=(2*Math.PI)/bs.length;
+  let lines='',bnodes='',leaves='';
+  bs.forEach((b,i)=>{
+    const a=-Math.PI/2+i*aStep, bx=cx+bR*Math.cos(a), by=cy+bR*Math.sin(a);
+    const c=C[b.color]||C.teal, bw=Math.max(b.label.length*8+22,84), bh=30;
+    lines+=`<line x1="${cx}" y1="${cy}" x2="${bx}" y2="${by}" stroke="${c.stroke}" stroke-width="1.4" stroke-opacity="0.4"/>`;
+    bnodes+=`<rect x="${bx-bw/2}" y="${by-bh/2}" width="${bw}" height="${bh}" rx="7" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.4"/><text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="central" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="${c.text}">${b.label}</text>`;
+    (b.nodes||[]).forEach((n,j)=>{
+      const sa=a+(j-(b.nodes.length-1)/2)*0.48, nx=bx+nR*Math.cos(sa), ny=by+nR*Math.sin(sa);
+      const nw=Math.max(n.length*7+16,60), nh=24;
+      lines+=`<line x1="${bx}" y1="${by}" x2="${nx}" y2="${ny}" stroke="${c.stroke}" stroke-width="0.7" stroke-opacity="0.28" stroke-dasharray="3 3"/>`;
+      leaves+=`<rect x="${nx-nw/2}" y="${ny-nh/2}" width="${nw}" height="${nh}" rx="5" fill="white" stroke="${c.stroke}" stroke-width="0.7" stroke-opacity="0.55"/><text x="${nx}" y="${ny}" text-anchor="middle" dominant-baseline="central" font-family="Inter,sans-serif" font-size="9.5" fill="${c.text}">${n}</text>`;
+    });
+  });
+  const cl=(data.center||curEp.guest.split(',')[0]).slice(0,22);
+  const cw=Math.min(Math.max(cl.length*9+26,88),160), ch=38;
+  out.innerHTML = `
+    <div class="output-toolbar"><button class="tool-btn" onclick="cpSVG()">📋 Copy SVG</button></div>
+    <svg id="mm-svg" width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+      ${lines}${bnodes}${leaves}
+      <rect x="${cx-cw/2}" y="${cy-ch/2}" width="${cw}" height="${ch}" rx="8" fill="#1a1916" stroke="#c1392b" stroke-width="1.8"/>
+      <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="Instrument Serif,serif" font-size="12.5" fill="white">${cl}</text>
+    </svg>
+    <div class="mm-legend">${bs.map(b=>{const c=C[b.color]||C.teal;return`<div class="mm-legend-item"><div class="mm-dot" style="background:${c.stroke}"></div>${b.label}</div>`;}).join('')}</div>`;
+}
+
+function cpTxt(){const o=document.getElementById('out');navigator.clipboard.writeText(o.innerText).then(()=>{const b=o.querySelector('.tool-btn');if(b){const p=b.textContent;b.textContent='✓ Copied!';setTimeout(()=>b.textContent=p,1800);}});}
+function cpSVG(){const s=document.getElementById('mm-svg');if(!s)return;navigator.clipboard.writeText(s.outerHTML).then(()=>{const b=document.querySelector('.tool-btn');if(b){const p=b.textContent;b.textContent='✓ Copied!';setTimeout(()=>b.textContent=p,1800);}});}
+
+function openPub(){document.getElementById('pub-overlay').classList.add('open');}
+function closePub(){document.getElementById('pub-overlay').classList.remove('open');}
+function closePubBg(e){if(e.target===document.getElementById('pub-overlay'))closePub();}
+</script>
+</body>
+</html>
